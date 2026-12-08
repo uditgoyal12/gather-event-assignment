@@ -9,6 +9,7 @@ import { Event, Organization } from '../server/models.js';
 
 const uri = process.env.GATHER_TEST_MONGODB_URI;
 test('organization isolation, builder, publishing, competing registrations and CSV', { skip: !uri }, async () => {
+  process.env.SMTP_HOST = '';
   assert.match(uri, /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?$/, 'Use a dedicated local MongoDB instance for tests.');
   const dbName = 'gather_test_' + randomUUID().replaceAll('-', '');
   await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
@@ -58,6 +59,9 @@ test('organization isolation, builder, publishing, competing registrations and C
     assert.equal(page.owner, undefined);
     assert.equal(page.registrations, undefined);
     const payload = { name: '=example', ticketId: 'general', answers: { track: 'React' } };
+    assert.equal((await call(publicPath + '/register', 'POST', {
+      ...payload, email: 'invalid@example.test', answers: { track: 'Unknown' },
+    })).status, 400);
     const results = await Promise.all(['one', 'two'].map(local => call(publicPath + '/register', 'POST', {
       ...payload, email: local + '@example.test',
     })));

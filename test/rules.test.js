@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registrationStatus, validateAnswers } from '../shared/rules.js';
 import { hashPassword, verifyPassword } from '../server/auth.js';
+import { eventInput } from '../server/validation.js';
 
 const event = {
   status: 'published', closed: false, registered: 0, limit: 2,
@@ -41,4 +42,17 @@ test('passwords have unique salts and authenticate correctly', async () => {
   assert.notEqual(first, await hashPassword('GatherDemo123!'));
   assert.equal(await verifyPassword('GatherDemo123!', first), true);
   assert.equal(await verifyPassword('wrong-password', first), false);
+});
+
+test('event input converts IST dates and rejects invalid schedules or capacities', () => {
+  const draft = {
+    name: 'Workshop', description: 'Short talk', category: 'Learning', mode: 'Online',
+    starts: '2027-01-03T10:00:00+05:30', ends: '2027-01-03T12:00:00+05:30',
+    opens: '2027-01-01T10:00:00+05:30', closes: '2027-01-03T09:00:00+05:30',
+    venue: 'Online', organizer: 'Studio', contact: 'studio@example.test',
+    limit: 30, sections: [], fields: [], tickets: [{ id: 'general', name: 'General', capacity: 30 }],
+  };
+  assert.equal(eventInput(draft).starts.toISOString(), '2027-01-03T04:30:00.000Z');
+  assert.throws(() => eventInput({ ...draft, limit: 501 }), /between 1 and 500/);
+  assert.throws(() => eventInput({ ...draft, ends: draft.starts }), /after its start/);
 });
