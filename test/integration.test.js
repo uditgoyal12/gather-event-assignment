@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { access, unlink } from 'node:fs/promises';
+import mongoose from 'mongoose';
+import { createApp } from '../server/app.js';
+import { Event, Organization } from '../server/models.js';
+
+const uri = process.env.GATHER_TEST_MONGODB_URI;
+test('organization isolation, builder, publishing, competing registrations and CSV', { skip: !uri }, async () => {
+  assert.match(uri, /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?$/, 'Use a dedicated local MongoDB instance for tests.');
+  const dbName = 'gather_test_' + randomUUID().replaceAll('-', '');
+  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
+  const server = createApp().listen(0, '127.0.0.1');
+  let outboxFile;
+  try {
+    await Promise.all([Event.init(), Organization.init(), once(server, 'listening')]);
+    const base = 'http://127.0.0.1:' + server.address().port + '/api';
+    async function call(path, method = 'GET', body, cookie) {
+      return fetch(base + path, {
+        method,
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    }
+    async function signup(name) {
+      const response = await call('/auth/signup', 'POST', {
+        name, email: name.toLowerCase() + '@example.test', phone: '+919876543210', password: 'Password123!',
+      });
+      assert.equal(response.status, 201);
+      return response.headers.get('set-cookie').split(';')[0];
+    }
+    const owner = await signup('Owner');
+    const stranger = await signup('Stranger');
+    const now = Date.now();
+    const draft = {
+      name: 'Test workshop', description: 'Practice with the builder', category: 'Learning', mode: 'Online',
+      starts: new Date(now + 86400000).toISOString(), ends: new Date(now + 90000000).toISOString(),
+      opens: new Date(now - 60000).toISOString(), closes: new Date(now + 80000000).toISOString(),
+      venue: 'Online', organizer: 'Owner', contact: 'owner@example.test', limit: 1,
+      sections: [{ id: 'schedule', title: 'Schedule', content: '10 AM' }],
+      fields: [{ id: 'track', label: 'Track', type: 'radio', required: true, options: ['React', 'MongoDB'] }],
+      tickets: [{ id: 'general', name: 'General', capacity: 1 }],
+    };
+    const created = await call('/events', 'POST', draft, owner);
+    assert.equal(created.status, 201, await created.clone().text());
+    const { _id, slug } = await created.json();
+    const manage = '/events/' + _id;
+    const publicPath = '/public/' + slug;
+    assert.equal((await call(manage, 'GET', undefined, stranger)).status, 404);
+    assert.equal((await call(manage + '/export', 'GET', undefined, stranger)).status, 404);
+    assert.equal((await call(manage, 'PUT', draft, stranger)).status, 404);
+    assert.equal((await call(publicPath)).status, 404);
+    assert.equal((await call(manage + '/status', 'POST', { action: 'publish' }, owner)).status, 200);
+    const page = await (await call(publicPath)).json();
+    assert.equal(page.sections[0].title, 'Schedule');
+    assert.equal(page.owner, undefined);
+    assert.equal(page.registrations, undefined);
+    const payload = { name: '=example', ticketId: 'general', answers: { track: 'React' } };
+    const results = await Promise.all(['one', 'two'].map(local => call(publicPath + '/register', 'POST', {
+      ...payload, email: local + '@example.test',
+    })));
+    assert.deepEqual(results.map(response => response.status).sort(), [201, 409]);
+    const registration = await results.find(response => response.status === 201).json();
+    const receiptPath = registration.path.replace('/event/', '/public/');
+    const receipt = await (await call(receiptPath)).json();
+    assert.match(receipt.id, /^GTH-/);
+    if (registration.delivery === 'outbox') {
+      outboxFile = 'instance/outbox/' + receipt.id + '.txt';
+      await access(outboxFile);
+    }
+    const participants = await (await call(manage + '/participants', 'GET', undefined, owner)).json();
+    assert.equal(participants.length, 1);
+    assert.equal(participants[0].answers[0].value, 'React');
+    assert.equal(participants[0].receipt, undefined);
+    const dashboard = await (await call('/events', 'GET', undefined, owner)).json();
+    assert.equal(dashboard.events[0].registered, 1);
+    assert.equal(dashboard.recent[0].registrationId, receipt.id);
+    const csv = await (await call(manage + '/export', 'GET', undefined, owner)).text();
+    assert.match(csv, /"'=example"/);
+    assert.match(csv, /"Track"/);
+    assert.equal((await call(manage, 'DELETE', undefined, owner)).status, 409);
+    assert.equal((await call(manage + '/status', 'POST', { action: 'unpublish' }, owner)).status, 200);
+    assert.equal((await call(publicPath)).status, 404);
+    assert.equal((await call(receiptPath)).status, 200);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    if (outboxFile) await unlink(outboxFile);
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+});
+
