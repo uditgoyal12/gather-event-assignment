@@ -55,4 +55,5 @@ test('event input converts IST dates and rejects invalid schedules or capacities
   assert.equal(eventInput(draft).starts.toISOString(), '2027-01-03T04:30:00.000Z');
   assert.throws(() => eventInput({ ...draft, limit: 501 }), /between 1 and 500/);
   assert.throws(() => eventInput({ ...draft, ends: draft.starts }), /after its start/);
+  assert.throws(() => eventInput({ ...draft, starts: '2027-02-30T10:00:00+05:30' }), /valid event start/);
 });

@@ -70,14 +70,18 @@ test('organization isolation, builder, publishing, competing registrations and C
     const receiptPath = registration.path.replace('/event/', '/public/');
     const receipt = await (await call(receiptPath)).json();
     assert.match(receipt.id, /^GTH-/);
-    if (registration.delivery === 'outbox') {
-      outboxFile = 'instance/outbox/' + receipt.id + '.txt';
-      await access(outboxFile);
-    }
+    assert.equal(registration.delivery, 'outbox');
+    outboxFile = 'instance/outbox/' + receipt.id + '.txt';
+    await access(outboxFile);
     const participants = await (await call(manage + '/participants', 'GET', undefined, owner)).json();
     assert.equal(participants.length, 1);
     assert.equal(participants[0].answers[0].value, 'React');
     assert.equal(participants[0].receipt, undefined);
+    const registeredDay = new Date(participants[0].createdAt).toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
+    const filtered = await (await call(manage + '/participants?' + new URLSearchParams({
+      ticket: 'general', q: participants[0].email, from: registeredDay, to: registeredDay,
+    }), 'GET', undefined, owner)).json();
+    assert.equal(filtered.length, 1);
     const dashboard = await (await call('/events', 'GET', undefined, owner)).json();
     assert.equal(dashboard.events[0].registered, 1);
     assert.equal(dashboard.recent[0].registrationId, receipt.id);
