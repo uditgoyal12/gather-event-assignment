@@ -4,6 +4,10 @@ Gather lets organizations create and publish event pages, collect free registrat
 
 [Live app](https://gather-event-assignment.vercel.app) · [Demo event](https://gather-event-assignment.vercel.app/event/studio-north-makers-meetup)
 
+### Demo video
+
+[Watch the 3:14 Gather walkthrough on YouTube](https://youtu.be/ZBluiv9vP-s). It covers organizer sign-up, event creation, the landing page and registration form builders, ticket categories, publishing, visitor registration, participant management, and CSV export.
+
 ## Run locally
 
 You need Node.js 22 or newer, npm, and access to a **dedicated** MongoDB instance. Gather reads `GATHER_MONGODB_URI` and always selects the database `gather_assignment`. The default URI points to a dedicated local port, `27028`. Use a separate MongoDB data directory or a separate Atlas project and database user. Keep its connection string and credentials in this project's own `.env`.
