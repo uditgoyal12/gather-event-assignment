@@ -25,6 +25,7 @@ organizations.post('/login', async (req, res) => {
   const account = await Organization.findOne({ email: email(req.body.email) }).select('+passwordHash');
   const password = text(req.body.password, 'Password', 128);
   if (!account || !(await verifyPassword(password, account.passwordHash))) fail('Email or password is incorrect.', 401);
+  if (account.disabled) fail('This organization has been deactivated.', 403);
   login(res, account.id);
   res.json(publicProfile(account));
 });

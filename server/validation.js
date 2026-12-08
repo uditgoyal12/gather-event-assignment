@@ -24,7 +24,7 @@ export function phone(value, required = true) {
 
 export function media(value) {
   if (!value) return '';
-  if (typeof value !== 'string' || !/^\/uploads\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(value)) fail('Upload an image to use it here.');
+  if (typeof value !== 'string' || !/^\/(?:uploads|api\/media)\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(value)) fail('Upload an image to use it here.');
   return value;
 }
 

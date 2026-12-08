@@ -36,7 +36,15 @@ Open [http://localhost:3001](http://localhost:3001). The dev command watches API
 
 By default, registration confirmations are written to `instance/outbox/<registration-id>.txt`. To send email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM` in `.env`. Use a sandbox SMTP account for demos. Port 465 uses implicit TLS. Other ports require STARTTLS.
 
-For hosting, supply a unique `SESSION_SECRET` of at least 32 characters, `NODE_ENV=production`, the public HTTPS `APP_ORIGIN`, `BIND_HOST=0.0.0.0`, and a dedicated database URI. Use persistent storage for `instance/uploads` and any local outbox. The outbox and uploads are ignored by Git.
+For Vercel, import the repository and set the dedicated `GATHER_MONGODB_URI` and a unique `SESSION_SECRET` of at least 32 characters in Production. Vercel supplies the production domain, or set `APP_ORIGIN` to an explicit HTTPS URL. The frontend build is served from `dist` and the Express API is served by a Node.js function. New uploads are stored in the dedicated MongoDB database. Add SMTP settings for email on the hosted app.
+
+For other Node hosts, set `NODE_ENV=production`, `APP_ORIGIN`, and `BIND_HOST=0.0.0.0` in addition to the database URI and session secret.
+
+### Platform admin
+
+Open `/admin` and sign in with the private credentials configured for the environment. Set `GATHER_ADMIN_EMAIL` and `GATHER_ADMIN_PASSWORD_HASH` to enable sign-in. Generate the hash with `node scripts/admin-hash.js`, supplying a unique 12–128 character password on standard input. Store the hash in the environment. Share reviewer admin credentials privately if needed.
+
+Admin sessions use a separate cookie. The dashboard shows organizations, events, and the total number of registrations. Admins can deactivate or reactivate organizations, and take down or restore an event. The public API enforces moderation, and platform administrators do not need organizer credentials.
 
 ## Stack
 
@@ -91,11 +99,11 @@ The public slug stays stable when organizers rename an event. A ticket ID stays 
 - Organization signup, login, logout, and server-side ownership checks.
 - Dashboard counts, upcoming and past events, and recent registrations.
 - Event details, banner and logo uploads, and a four-step editor.
-- Two landing templates, custom sections and images, section ordering, accent color, heading typography, and preview.
+- Two landing templates, custom sections and images, drag-and-drop section ordering with keyboard-accessible movement buttons, accent color, heading typography, and preview.
 - All nine core dynamic field types, required flags, choice options, client and server validation.
 - Free ticket categories, per-category and event limits, opening and closing dates, and remaining seat counts.
 - Publish, unpublish, manually close and reopen registration, cancel, and delete eligible events.
-- Registration receipts, email via SMTP or local sandbox outbox, and participant management with CSV.
+- Registration receipts, downloadable PDFs with QR codes that open the receipt, email via SMTP or local sandbox outbox, and participant management with CSV.
 - Responsive layouts, progress feedback, empty states, and error messages.
 
 ## Assumptions and known limits
@@ -107,7 +115,7 @@ The public slug stays stable when organizers rename an event. A ticket ID stays 
 - Event edits apply immediately if the page is already published. Uploads accept JPEG, PNG and WebP up to 3 MB. Removing a media reference leaves its uploaded file on disk.
 - Email failure leaves the confirmed booking available through its receipt. There is no automatic email retry.
 - The date filter uses IST calendar dates. CSV timestamps use UTC.
-- Bonus admin accounts, QR tickets, drag-and-drop, time-series charts, video links and participant file uploads are outside the implemented scope. Two landing templates and automated tests are included.
+- Time-series charts, promotional video links and participant file uploads are outside the implemented scope. QR tickets open the receipt and do not track check-in attendance.
 
 ## Verification
 

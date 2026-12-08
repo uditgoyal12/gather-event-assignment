@@ -1,13 +1,14 @@
 ﻿import express from 'express';
 import multer from 'multer';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { organizations } from './organizations.js';
+import { admin } from './admin.js';
 import { organizerEvents, publicEvents } from './events.js';
 import { fail } from './validation.js';
 import { appOrigin } from './config.js';
+import { Media } from './models.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { files: 1, fileSize: 3 * 1024 * 1024, fields: 0 } });
 
@@ -38,15 +39,21 @@ export function createApp() {
     next();
   });
   app.use('/api/auth', organizations);
+  app.use('/api/admin', admin);
   app.use('/api/events', organizerEvents);
   app.use('/api/public', publicEvents);
+  app.get('/api/media/:filename', async (req, res) => {
+    if (!/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(req.params.filename)) fail('Image not found.', 404);
+    const image = await Media.findById(req.params.filename);
+    if (!image) fail('Image not found.', 404);
+    res.set('Cache-Control', 'public, max-age=604800, immutable').type(image.contentType).send(image.contents);
+  });
   app.post('/api/uploads', upload.single('image'), async (req, res) => {
     if (!req.file) fail('Choose an image.');
     const extension = imageExtension(req.file.buffer);
     const filename = randomBytes(16).toString('hex') + '.' + extension;
-    await mkdir('instance/uploads', { recursive: true });
-    await writeFile('instance/uploads/' + filename, req.file.buffer);
-    res.status(201).json({ path: '/uploads/' + filename });
+    await Media.create({ _id: filename, contents: req.file.buffer, contentType: extension === 'jpg' ? 'image/jpeg' : 'image/' + extension });
+    res.status(201).json({ path: '/api/media/' + filename });
   });
   app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found.' }));
   if (existsSync('dist/index.html')) {

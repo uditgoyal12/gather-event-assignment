@@ -33,6 +33,7 @@ export function EventEditor({ event }) {
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [error, setError] = useState('');
+  const [draggedSection, setDraggedSection] = useState(null);
   const navigate = useNavigate();
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const bind = key => ({ value: form[key], onChange: event => set(key, event.target.value) });
@@ -54,7 +55,8 @@ export function EventEditor({ event }) {
     changeList('sections', items => {
       const result = [...items];
       const destination = index + direction;
-      [result[index], result[destination]] = [result[destination], result[index]];
+      const [section] = result.splice(index, 1);
+      result.splice(destination, 0, section);
       return result;
     });
   }
@@ -69,14 +71,34 @@ export function EventEditor({ event }) {
   }
 
   function goTo(index) {
+    setError('');
+    if (index > 0) {
+      if (!form.starts || !form.ends) {
+        setStep(0);
+        setError('Enter the event start and end times in IST.');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return false;
+      }
+      if (form.ends <= form.starts) {
+        setStep(0);
+        setError('Set Ends (IST) to a date and time after Starts (IST).');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return false;
+      }
+    }
     setStep(index);
     window.scrollTo({ top: 0, behavior: 'instant' });
+    return true;
   }
   async function submit(eventObject) {
     eventObject.preventDefault();
     if (busy || uploads) return;
     if (step < steps.length - 1) return goTo(step + 1);
-    setError('');
+    if (!goTo(step)) return;
+    if (!form.opens || !form.closes || form.closes <= form.opens || form.closes > form.ends) {
+      setError('Set Registration closes (IST) after registration opens and no later than the event end.');
+      return;
+    }
     setBusy(true);
     try {
       const result = await api(event ? '/events/' + event._id : '/events', {
@@ -98,6 +120,7 @@ export function EventEditor({ event }) {
         <button key={label} type="button" aria-current={step === index ? 'step' : undefined} onClick={() => goTo(index)}><span>{index + 1}</span>{label}</button>)}</nav>
       <form className="panel editor" onSubmit={submit}>
         <h2>{steps[step]}</h2>
+        <Alert error={error} />
         {step === 0 && <>
           <Field label="Event name"><input required maxLength={120} {...bind('name')} /></Field>
           <Field label="Event description"><textarea required maxLength={1200} {...bind('description')} /></Field>
@@ -129,9 +152,24 @@ export function EventEditor({ event }) {
             <option value="" disabled>Add a section</option>{[...sectionTitles, 'Custom section'].map(title => <option key={title}>{title}</option>)}
           </select></div>
           {form.sections.length === 0 && <p className="empty">Add sections to tell visitors more about the event.</p>}
-          {form.sections.map((section, index) => <div className="item-editor" key={section.id}>
+          {form.sections.map((section, index) => <div className={'item-editor' + (draggedSection === section.id ? ' section-dragging' : '')} key={section.id}
+            onDragOver={event => { if (draggedSection) event.preventDefault(); }}
+            onDrop={event => {
+              if (!draggedSection) return;
+              event.preventDefault();
+              const from = form.sections.findIndex(item => item.id === draggedSection);
+              if (from >= 0 && from !== index) moveSection(from, index - from);
+              setDraggedSection(null);
+            }}>
             <div className="section-heading"><strong>Section {index + 1}</strong><div className="actions">
               <button type="button" className="secondary small" aria-label="Move section up" disabled={index === 0} onClick={() => moveSection(index, -1)}>↑</button>
+              <span className="drag-handle" draggable title="Drag to reorder section"
+                onDragStart={event => {
+                  event.dataTransfer.setData('text/plain', section.id);
+                  event.dataTransfer.effectAllowed = 'move';
+                  setDraggedSection(section.id);
+                }}
+                onDragEnd={() => setDraggedSection(null)} aria-hidden="true">⠿</span>
               <button type="button" className="secondary small" aria-label="Move section down" disabled={index === form.sections.length - 1} onClick={() => moveSection(index, 1)}>↓</button>
               <button type="button" className="text-button danger" onClick={() => removeItem('sections', section.id)}>Remove</button>
             </div></div>
@@ -165,7 +203,6 @@ export function EventEditor({ event }) {
             <Field label="Ticket capacity"><input required type="number" min={Math.max(1, ticket.sold)} max={maxSeats} value={ticket.capacity} onChange={event => changeItem('tickets', ticket.id, 'capacity', event.target.value)} /></Field>
           </div><button type="button" className="text-button danger" disabled={form.tickets.length === 1 || ticket.sold > 0} onClick={() => removeItem('tickets', ticket.id)}>Remove ticket</button></div>)}
         </>}
-        <Alert error={error} />
         <div className="editor-footer">
           {step > 0 ? <button type="button" className="secondary" onClick={() => goTo(step - 1)}>Back</button> : <Link to={back}>Cancel</Link>}
           <button disabled={busy || uploads > 0}>{busy ? 'Saving…' : step < steps.length - 1 ? 'Continue →' : event ? 'Save changes' : 'Save draft'}</button>

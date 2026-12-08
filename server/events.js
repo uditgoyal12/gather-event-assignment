@@ -1,7 +1,9 @@
 ﻿import { randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Event } from './models.js';
+import { Event, Organization } from './models.js';
+import QRCode from 'qrcode';
+import PDFDocument from 'pdfkit';
 import { requireOrganization } from './auth.js';
 import { eventInput, registrationInput, fail } from './validation.js';
 import { registrationStatus } from '../shared/rules.js';
@@ -144,13 +146,21 @@ function publicView(event) {
   return { ...data, registrationStatus: registrationStatus(event) };
 }
 
+const published = slug => ({ slug, status: 'published', moderated: { $ne: true } });
+
+async function requireActiveOwner(event) {
+  if (!(await Organization.exists({ _id: event.owner, disabled: { $ne: true } }))) fail('Event not found.', 404);
+}
+
 publicEvents.get('/:slug', async (req, res) => {
-  const event = await findEvent({ slug: req.params.slug, status: 'published' });
+  const event = await findEvent(published(req.params.slug));
+  await requireActiveOwner(event);
   res.json(publicView(event));
 });
 
 publicEvents.post('/:slug/register', async (req, res) => {
-  const filter = { slug: req.params.slug, status: 'published' };
+  const filter = published(req.params.slug);
+  await requireActiveOwner(await findEvent(filter));
   const { event, registration } = await changeEvent(filter, event => {
     const unavailable = registrationStatus(event);
     if (unavailable) fail(unavailable, 409);
@@ -176,11 +186,34 @@ publicEvents.post('/:slug/register', async (req, res) => {
   res.status(201).json({ path, delivery });
 });
 
-publicEvents.get('/:slug/confirmation/:receipt', async (req, res) => {
+async function receiptDetails(req) {
   const event = await findEvent({ slug: req.params.slug, 'registrations.receipt': req.params.receipt }, true);
   const row = event.registrations.find(item => item.receipt === req.params.receipt);
-  res.json({
+  const owner = await Organization.findById(event.owner).select('disabled').lean();
+  return {
     id: row.id, name: row.name, event: event.name, starts: event.starts, venue: event.venue,
-    ticket: event.tickets.find(ticket => ticket.id === row.ticketId).name, status: event.status,
-  });
+    ticket: event.tickets.find(ticket => ticket.id === row.ticketId).name,
+    status: event.moderated || owner?.disabled ? 'cancelled' : event.status,
+  };
+}
+
+publicEvents.get('/:slug/confirmation/:receipt', async (req, res) => {
+  res.json(await receiptDetails(req));
+});
+
+publicEvents.get('/:slug/confirmation/:receipt/ticket.pdf', async (req, res) => {
+  const details = await receiptDetails(req);
+  if (details.status === 'cancelled') fail('Tickets are unavailable for this event.', 409);
+  const receiptPath = '/event/' + encodeURIComponent(req.params.slug) + '/confirmation/' + encodeURIComponent(req.params.receipt);
+  const qr = await QRCode.toBuffer(new URL(receiptPath, appOrigin).href, { width: 280, margin: 2 });
+  const doc = new PDFDocument({ size: 'A5', margin: 36 });
+  res.attachment(details.id + '.pdf').type('application/pdf');
+  doc.pipe(res);
+  doc.fontSize(28).text('Gather | Event ticket').moveDown();
+  doc.fontSize(19).text(details.event).moveDown();
+  doc.fontSize(12).text(details.name).text(details.ticket).text(details.venue)
+    .text(new Date(details.starts).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST')
+    .text(details.id).moveDown();
+  doc.image(qr, { width: 160 });
+  doc.end();
 });

@@ -124,7 +124,11 @@ export function Confirmation() {
       {state?.delivery === 'sent' && <p>We sent a confirmation to your email.</p>}
       {state?.delivery === 'outbox' && <p className="muted">Confirmation saved in the local email outbox.</p>}
       {state?.delivery === 'failed' && <Alert error="Email delivery failed. Keep this page or save your registration ID." />}
-      {data.status === 'published' && <Link className="button secondary" to={'/event/' + slug}>Back to event</Link>}
+      {state?.delivery === 'unconfigured' && <p className="muted">Email is unavailable. Download your ticket or save this receipt link.</p>}
+      <div className="actions">
+        {data.status !== 'cancelled' && <a className="button" href={'/api/public/' + encodeURIComponent(slug) + '/confirmation/' + encodeURIComponent(receipt) + '/ticket.pdf'}>Download QR ticket</a>}
+        {data.status === 'published' && <Link className="button secondary" to={'/event/' + slug}>Back to event</Link>}
+      </div>
     </div>}
   </main></>;
 }

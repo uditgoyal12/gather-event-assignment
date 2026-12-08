@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import { createApp } from '../server/app.js';
 import { Event, Organization } from '../server/models.js';
 import { connectDatabase } from '../server/config.js';
+import { hashPassword } from '../server/auth.js';
 
 const uri = process.env.GATHER_TEST_MONGODB_URI;
 const useConfiguredDatabase = process.env.GATHER_TEST_CONFIGURED_DATABASE === '1';
@@ -44,6 +45,14 @@ test('organization isolation, builder, publishing, competing registrations and C
     }
     const owner = await signup('Owner');
     const stranger = await signup('Stranger');
+    const adminPassword = randomUUID();
+    process.env.GATHER_ADMIN_EMAIL = testEmail('Admin');
+    process.env.GATHER_ADMIN_PASSWORD_HASH = await hashPassword(adminPassword);
+    const admin = await call('/admin/login', 'POST', { email: testEmail('Admin'), password: adminPassword });
+    assert.equal(admin.status, 200);
+    const adminCookie = admin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await call('/admin/overview', 'GET', undefined, owner)).status, 401);
+    assert.equal((await call('/auth/me', 'GET', undefined, adminCookie)).status, 401);
     const now = Date.now();
     const draft = {
       name: 'Test workshop', description: 'Practice with the builder', category: 'Learning', mode: 'Online',
@@ -80,6 +89,9 @@ test('organization isolation, builder, publishing, competing registrations and C
     const receiptPath = registration.path.replace('/event/', '/public/');
     const receipt = await (await call(receiptPath)).json();
     assert.match(receipt.id, /^GTH-/);
+    const ticket = await call(receiptPath + '/ticket.pdf');
+    assert.equal(ticket.headers.get('content-type'), 'application/pdf');
+    assert.equal((await ticket.text()).slice(0, 5), '%PDF-');
     assert.equal(registration.delivery, 'outbox');
     outboxFile = 'instance/outbox/' + receipt.id + '.txt';
     await access(outboxFile);
@@ -99,6 +111,16 @@ test('organization isolation, builder, publishing, competing registrations and C
     assert.match(csv, /"'=example"/);
     assert.match(csv, /"Track"/);
     assert.equal((await call(manage, 'DELETE', undefined, owner)).status, 409);
+    const adminOverview = await (await call('/admin/overview', 'GET', undefined, adminCookie)).json();
+    const ownerId = adminOverview.organizations.find(row => row.email === testEmail('Owner'))._id;
+    assert.equal((await call('/admin/events/' + _id, 'PATCH', { moderated: true }, adminCookie)).status, 200);
+    assert.equal((await call(publicPath)).status, 404);
+    assert.equal((await call(receiptPath + '/ticket.pdf')).status, 409);
+    assert.equal((await call('/admin/events/' + _id, 'PATCH', { moderated: false }, adminCookie)).status, 200);
+    assert.equal((await call('/admin/organizations/' + ownerId, 'PATCH', { disabled: true }, adminCookie)).status, 200);
+    assert.equal((await call('/auth/me', 'GET', undefined, owner)).status, 403);
+    assert.equal((await call(publicPath)).status, 404);
+    assert.equal((await call('/admin/organizations/' + ownerId, 'PATCH', { disabled: false }, adminCookie)).status, 200);
     assert.equal((await call(manage + '/status', 'POST', { action: 'unpublish' }, owner)).status, 200);
     assert.equal((await call(publicPath)).status, 404);
     assert.equal((await call(receiptPath)).status, 200);

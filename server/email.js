@@ -15,6 +15,7 @@ export async function emailConfirmation(event, registration, link) {
     'Confirmation: ' + link,
   ].join('\n');
   if (!process.env.SMTP_HOST) {
+    if (process.env.VERCEL) return 'unconfigured';
     await mkdir('instance/outbox', { recursive: true });
     await writeFile('instance/outbox/' + registration.id + '.txt', 'To: ' + to + '\nSubject: ' + subject + '\n\n' + text);
     return 'outbox';

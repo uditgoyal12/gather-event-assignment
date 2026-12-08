@@ -3,6 +3,7 @@
 const { Schema } = mongoose;
 const embedded = { _id: false };
 const organizationSchema = new Schema({
+  disabled: { type: Boolean, default: false },
   name: String, email: { type: String, unique: true }, phone: String,
   description: String, logo: String, passwordHash: { type: String, select: false },
 }, { timestamps: true });
@@ -24,9 +25,13 @@ const eventSchema = new Schema({
   tickets: [ticket], limit: Number, opens: Date, closes: Date,
   status: { type: String, enum: ['draft', 'published', 'cancelled'], default: 'draft' },
   closed: { type: Boolean, default: false },
+  moderated: { type: Boolean, default: false },
   registered: { type: Number, default: 0 },
   registrations: { type: [registration], select: false },
 }, { timestamps: true });
 
 export const Organization = mongoose.model('Organization', organizationSchema);
 export const Event = mongoose.model('Event', eventSchema);
+export const Media = mongoose.model('Media', new Schema({
+  _id: String, contentType: String, contents: Buffer,
+}, { timestamps: true }));

@@ -6,6 +6,7 @@ import { Alert, Brand, Field, Loading, Upload, useResource } from './ui';
 import { Dashboard, ManageEvent } from './organizer';
 import { EventEditor } from './editor';
 import { Confirmation, PublicEvent } from './public';
+import { Admin } from './admin';
 import { phonePattern } from '../shared/rules';
 import './styles.css';
 
@@ -96,6 +97,7 @@ function App() {
     <Route path="/" element={<Home />} />
     <Route path="/login" element={<Auth key="login" />} />
     <Route path="/signup" element={<Auth key="signup" signup />} />
+    <Route path="/admin" element={<Admin />} />
     <Route element={<Workspace />}>
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/dashboard/new" element={<EditRoute />} />
