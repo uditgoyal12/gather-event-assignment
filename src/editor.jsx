@@ -153,19 +153,22 @@ export function EventEditor({ event }) {
           </select></div>
           {form.sections.length === 0 && <p className="empty">Add sections to tell visitors more about the event.</p>}
           {form.sections.map((section, index) => <div className={'item-editor' + (draggedSection === section.id ? ' section-dragging' : '')} key={section.id}
-            onDragOver={event => { if (draggedSection) event.preventDefault(); }}
+            onDragOver={event => {
+              if (event.dataTransfer.types.includes('application/x-gather-section')) event.preventDefault();
+            }}
             onDrop={event => {
-              if (!draggedSection) return;
+              const sectionId = event.dataTransfer.getData('application/x-gather-section');
+              if (!sectionId) return;
               event.preventDefault();
-              const from = form.sections.findIndex(item => item.id === draggedSection);
+              const from = form.sections.findIndex(item => item.id === sectionId);
               if (from >= 0 && from !== index) moveSection(from, index - from);
               setDraggedSection(null);
             }}>
             <div className="section-heading"><strong>Section {index + 1}</strong><div className="actions">
               <button type="button" className="secondary small" aria-label="Move section up" disabled={index === 0} onClick={() => moveSection(index, -1)}>↑</button>
-              <span className="drag-handle" draggable title="Drag to reorder section"
+              <span className="drag-handle" draggable="true" title="Drag to reorder section"
                 onDragStart={event => {
-                  event.dataTransfer.setData('text/plain', section.id);
+                  event.dataTransfer.setData('application/x-gather-section', section.id);
                   event.dataTransfer.effectAllowed = 'move';
                   setDraggedSection(section.id);
                 }}

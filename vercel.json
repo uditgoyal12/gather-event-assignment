@@ -4,9 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...path].js": { "includeFiles": "node_modules/pdfkit/js/data/**" }
+    "api/handler.js": { "includeFiles": "node_modules/pdfkit/js/data/**" }
   },
   "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/handler?__gather_route=:path*" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ]
 }
