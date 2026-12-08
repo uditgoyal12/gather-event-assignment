@@ -13,7 +13,7 @@
   --serif: 'Instrument Serif', Georgia, serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; }
 a { color: var(--green); font-weight: 700; text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
 h1, h2, h3, p { margin: 0; }
@@ -40,16 +40,18 @@ button:disabled { opacity: .52; cursor: not-allowed; filter: none; }
   min-height: 4.65rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   border-bottom: 1px solid var(--line); background: var(--paper); padding: .8rem max(5vw, calc((100vw - 1200px)/2));
 }
-.topbar nav, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; }
+.topbar nav, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; min-width: 0; }
+.topbar nav { justify-content: flex-end; }
+.topbar > .brand { flex: none; }
 .topbar nav > a:not(.button) { text-decoration: none; font-size: .92rem; }
 .brand { display: inline-flex; gap: .25rem; align-items: center; color: var(--ink); font-size: 1.6rem; font-weight: 700; letter-spacing: -.09em; text-decoration: none; }
 .brand span:first-child { color: var(--green); font-size: 1.45rem; margin-right: .24rem; }
 .brand-dot { color: #798d46; margin-left: -.2rem; }
-.organization { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted); }
+.organization { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted); max-width: 22ch; overflow-wrap: anywhere; }
 .organization img { width: 1.65rem; height: 1.65rem; object-fit: cover; border-radius: 50%; }
 .shell, .welcome { max-width: 1240px; margin: auto; padding: 2.1rem 1.35rem 4rem; }
 .welcome { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(1.5rem, 5vw, 5rem); min-height: 78vh; }
-.welcome h1 { font-size: clamp(4rem, 8.5vw, 8rem); }
+.welcome h1 { font-size: clamp(3.15rem, 8.5vw, 8rem); }
 .welcome h1 span { color: #74884b; }
 .intro { max-width: 31ch; color: var(--muted); font-size: 1.13rem; margin: 1.2rem 0 1.65rem; }
 .eyebrow { font-size: .76rem; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-bottom: .7rem; }
@@ -71,6 +73,7 @@ button:disabled { opacity: .52; cursor: not-allowed; filter: none; }
 .stack { display: grid; gap: 1rem; }
 .panel { background: var(--paper); border: 1px solid var(--line); border-radius: .9rem; padding: clamp(1rem, 2.4vw, 1.75rem); min-width: 0; }
 .stat span, .muted, small { color: var(--muted); }
+.stat span { overflow-wrap: anywhere; }
 .stat strong { display: block; font: 400 clamp(2rem, 4.5vw, 3.7rem)/1 var(--serif); margin-top: .33rem; }
 .empty { background: #f2f4eb; border-radius: .55rem; color: var(--muted); padding: .85rem; margin-top: .8rem; }
 .event-list { list-style: none; margin: .65rem 0 0; padding: 0; }
@@ -125,6 +128,8 @@ progress { width: 100%; height: .7rem; accent-color: var(--green); }
 table { border-collapse: collapse; min-width: 695px; width: 100%; font-size: .86rem; }
 th, td { text-align: left; padding: .65rem .45rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 th { color: var(--muted); }
+.participants-table th[scope=row] { color: var(--ink); }
+.participant-label { display: none; }
 dl { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 2.4fr); gap: .42rem .65rem; margin: .8rem 0; }
 dt { font-weight: 700; }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -153,23 +158,49 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .register-card > button { width: 100%; margin-top: .4rem; }
 .confirmation-mark { width: 3.3rem; height: 3.3rem; display: grid; place-items: center; background: #e4eee2; border-radius: 50%; margin-bottom: .75rem; font-size: 1.8rem; color: var(--green); }
 .confirmation .button { margin-top: .75rem; }
-@media (max-width: 860px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) {
-  .dashboard-grid, .welcome, .landing-body, .landing-hero, .editor-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 940px) {
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .steps button { padding: .55rem .65rem; font-size: .88rem; }
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dashboard-grid, .welcome, .landing-body, .landing-hero { grid-template-columns: minmax(0, 1fr); }
   .welcome { align-items: start; min-height: auto; }
-  .welcome-art { min-height: 300px; }
+  .welcome-art { min-height: clamp(170px, 48vw, 295px); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .steps button { padding: .5rem; font-size: .83rem; }
   .landing .event-banner, .landing .event-placeholder { height: 190px; min-height: 0; }
   .organization { display: none; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .participants-table, .participants-table tbody { display: grid; min-width: 0; gap: .65rem; }
+  .participants-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .participants-table tbody tr {
+    display: grid; gap: .35rem; border: 1px solid var(--line); border-radius: .65rem; padding: .7rem;
+  }
+  .participants-table tbody th, .participants-table td { border: 0; padding: 0; }
+  .participants-table th[scope=row] { font-size: 1rem; }
+  .participants-table td { display: grid; grid-template-columns: minmax(4.75rem, 1fr) minmax(0, 3fr); gap: .5rem; }
+  .participants-table td:last-child { display: flex; justify-content: flex-end; }
+  .participant-label { display: inline; font-weight: 700; color: var(--muted); }
+}
+@media (pointer: coarse) {
+  button.small, .button.small, .text-button, .topbar nav > a { min-height: 44px; }
+  .topbar nav > a { display: inline-flex; align-items: center; }
+  .choice { min-height: 2.75rem; }
 }
 @media (max-width: 430px) {
   .shell, .welcome { padding-inline: .75rem; }
-  .topbar { padding-inline: .75rem; }
+  .topbar { padding-inline: .75rem; gap: .45rem; }
+  .topbar nav { gap: .4rem .65rem; }
+  .shell, .welcome { padding-top: 1.3rem; }
+  .page-heading > .button, .page-heading > button { width: 100%; }
   .stats { gap: .35rem; }
   .stat { padding: .55rem; }
   .stat span { font-size: .77rem; }
   .ticket-row, .columns { grid-template-columns: minmax(0, 1fr); }
   .columns-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .confirmation .actions > .button { width: 100%; }
 }
 

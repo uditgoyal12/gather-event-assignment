@@ -62,9 +62,15 @@ function Participants({ event, endpoint, revision }) {
       <button type="submit">Apply</button><button type="button" className="secondary" onClick={() => { setInputs(defaultFilters); setFilters(''); setSelected(null); }}>Clear</button>
     </form>
     {error ? <Alert error={error} /> : !data ? <Loading /> : !data.length ? <p className="empty">No registrations match these filters.</p> :
-      <div className="table-scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Ticket</th><th>Registered</th><th>Details</th></tr></thead>
-      <tbody>{data.map(row => <tr key={row.id}><td>{row.name}</td><td>{row.email}</td><td>{row.phone || '—'}</td><td>{ticketName(row.ticketId)}</td><td>{dateTime(row.createdAt)}</td>
-        <td><button type="button" className="text-button" aria-expanded={selected === row.id} onClick={() => setSelected(selected === row.id ? null : row.id)}>{selected === row.id ? 'Hide' : 'View'}</button></td></tr>)}</tbody></table></div>}
+      <div className="table-scroll"><table className="participants-table" role="table" aria-label="Event participants">
+      <thead role="rowgroup"><tr role="row">{['Name', 'Email', 'Phone', 'Ticket', 'Registered', 'Details'].map(label => <th key={label} role="columnheader" scope="col">{label}</th>)}</tr></thead>
+      <tbody role="rowgroup">{data.map(row => <tr key={row.id} role="row">
+        <th role="rowheader" scope="row">{row.name}</th>
+        <td role="cell"><span className="participant-label" aria-hidden="true">Email</span><span>{row.email}</span></td>
+        <td role="cell"><span className="participant-label" aria-hidden="true">Phone</span><span>{row.phone || '—'}</span></td>
+        <td role="cell"><span className="participant-label" aria-hidden="true">Ticket</span><span>{ticketName(row.ticketId)}</span></td>
+        <td role="cell"><span className="participant-label" aria-hidden="true">Registered</span><span>{dateTime(row.createdAt)}</span></td>
+        <td role="cell"><button type="button" className="text-button" aria-expanded={selected === row.id} onClick={() => setSelected(selected === row.id ? null : row.id)}>{selected === row.id ? 'Hide' : 'View'}</button></td></tr>)}</tbody></table></div>}
     {details && <div className="item-editor"><div className="section-heading"><h3>{details.name}</h3><button type="button" className="text-button" onClick={() => setSelected(null)}>Close details</button></div>
       <dl><dt>Registration ID</dt><dd>{details.id}</dd><dt>Email</dt><dd>{details.email}</dd><dt>Phone</dt><dd>{details.phone || '—'}</dd>
         <dt>Ticket</dt><dd>{ticketName(details.ticketId)}</dd><dt>Registered</dt><dd>{dateTime(details.createdAt)}</dd>
