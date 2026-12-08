@@ -2,9 +2,13 @@
 
 Gather lets organizations create and publish event pages, collect free registrations, and manage participant lists. It was built for the Addon Shareware hiring assignment.
 
+[Live app](https://gather-event-assignment.vercel.app) · [Demo event](https://gather-event-assignment.vercel.app/event/studio-north-makers-meetup)
+
 ## Run locally
 
 You need Node.js 22 or newer, npm, and access to a **dedicated** MongoDB instance. Gather reads `GATHER_MONGODB_URI` and always selects the database `gather_assignment`. The default URI points to a dedicated local port, `27028`. Use a separate MongoDB data directory or a separate Atlas project and database user. Keep its connection string and credentials in this project's own `.env`.
+
+The [environment template](.env.example) lists the database, application, session, admin and email settings.
 
 If you have the MongoDB Community Server binary on your PATH, run this in a separate PowerShell terminal from the project directory:
 
@@ -42,7 +46,21 @@ For other Node hosts, set `NODE_ENV=production`, `APP_ORIGIN`, and `BIND_HOST=0.
 
 ### Platform admin
 
-Open `/admin` and sign in with the private credentials configured for the environment. Set `GATHER_ADMIN_EMAIL` and `GATHER_ADMIN_PASSWORD_HASH` to enable sign-in. Generate the hash with `node scripts/admin-hash.js`, supplying a unique 12–128 character password on standard input. Store the hash in the environment. Share reviewer admin credentials privately if needed.
+Use these **local-only test credentials** with a dedicated local or disposable database. Stop the local app if it is already running, set the variables in the same PowerShell terminal, and restart it:
+
+```powershell
+$env:GATHER_ADMIN_EMAIL = 'review-admin@example.test'
+$env:GATHER_ADMIN_PASSWORD_HASH = ('GatherLocalAdmin123!' | node scripts/admin-hash.js).Trim()
+npm run dev
+```
+
+| Local demo admin | Value |
+| --- | --- |
+| Login page | [http://localhost:3001/admin](http://localhost:3001/admin) |
+| Email | `review-admin@example.test` |
+| Password | `GatherLocalAdmin123!` |
+
+Hosted admin access requires a separate private password (12–128 characters). Configure its email and hash as deployment environment variables and share the login with authorized reviewers privately.
 
 Admin sessions use a separate cookie. The dashboard shows organizations, events, and the total number of registrations. Admins can deactivate or reactivate organizations, and take down or restore an event. The public API enforces moderation, and platform administrators do not need organizer credentials.
 
@@ -52,6 +70,7 @@ Admin sessions use a separate cookie. The dashboard shows organizations, events,
 - **Node.js + Express** serve the JSON API, React build, and uploaded images from one origin.
 - **MongoDB + Mongoose** store organization and event documents. Embedding each event's configuration and registrations allows capacity checks and writes to use one atomic document update on standalone MongoDB.
 - **Nodemailer** sends confirmations through an SMTP provider. The outbox supports local demos.
+- **PDFKit + node-qrcode** generate downloadable tickets and QR images on the server using the same receipt link shown after booking.
 - **esbuild-wasm** bundles React and CSS without platform-specific native build modules.
 
 ## Architecture
@@ -71,11 +90,11 @@ Admin sessions use a separate cookie. The dashboard shows organizations, events,
 
 ```text
 Organization
-  _id, unique email, name, phone, logo, description, passwordHash
+  _id, unique email, name, phone, logo, description, passwordHash, disabled
     1 -> many Event documents via Event.owner
 
 Event
-  _id, indexed owner, unique slug, status, closed, version (__v)
+  _id, indexed owner, unique slug, status, closed, moderated, version (__v)
   details, dates, media, appearance, sections[], fields[]
   tickets[]: id, name, capacity, sold
   registrations[]: id, receipt token, ticketId, name, email, phone,
@@ -83,9 +102,15 @@ Event
   limit, opens, closes, registered
 
 Event.registrations[].ticketId -> Event.tickets[].id within the same event
+
+Media
+  _id (image filename), contentType, contents (binary), timestamps
+  Referenced by organization logos, event banners/logos and section images
 ```
 
 The public slug stays stable when organizers rename an event. A ticket ID stays stable when its name or capacity changes. Registration answers store the original field label with the value so a later form edit preserves older answers. Receipts use a separate random token in the URL.
+
+Platform admin identity is configured through environment variables and uses a separate signed session cookie.
 
 ### Key flows to explain in the interview
 
@@ -104,18 +129,28 @@ The public slug stays stable when organizers rename an event. A ticket ID stays 
 - Free ticket categories, per-category and event limits, opening and closing dates, and remaining seat counts.
 - Publish, unpublish, manually close and reopen registration, cancel, and delete eligible events.
 - Registration receipts, downloadable PDFs with QR codes that open the receipt, email via SMTP or local sandbox outbox, and participant management with CSV.
+- Platform admin overview, organization activation and deactivation, and event takedown and restoration.
 - Responsive layouts, progress feedback, empty states, and error messages.
 
-## Assumptions and known limits
+## Skipped features
+
+- Registration time-series charts, promotional video links and participant file-upload questions.
+- QR attendance check-in. The QR code opens the receipt.
+
+## Known issues and limits
+
+- Hosted confirmation delivery requires an SMTP provider configured in the deployment. Email delivery failure leaves the confirmed booking available through its receipt. Automatic retries are outside the current scope.
+- Events support at most 500 registrations, 12 ticket categories, 14 sections and 14 custom questions. These limits bound the size of embedded event documents. Higher-volume events would use a separate registrations collection and transactional inventory updates.
+- Removing a media reference leaves the uploaded media document in MongoDB.
+
+## Assumptions
 
 - The organizer enters times in IST. MongoDB stores dates as UTC instants, and the UI displays IST. Registration closes at the configured end time.
 - Full name and email are always collected. Phone is optional, and organizations can add a required phone question. Each email can reserve one ticket per event.
-- Events support at most 500 registrations, 12 ticket categories, 14 sections and 14 custom questions. These limits also bound the size of an embedded event document. Higher-volume events would use a separate registrations collection and transactional inventory updates.
+- All tickets are free.
 - Publishing and registration closure are independent. Cancellation removes public access and retains participant records and receipts. Events with participants can be cancelled. Events with zero participants can be deleted.
-- Event edits apply immediately if the page is already published. Uploads accept JPEG, PNG and WebP up to 3 MB. Removing a media reference leaves its uploaded file on disk.
-- Email failure leaves the confirmed booking available through its receipt. There is no automatic email retry.
+- Event edits apply immediately if the page is already published. Image uploads accept JPEG, PNG and WebP up to 3 MB.
 - The date filter uses IST calendar dates. CSV timestamps use UTC.
-- Time-series charts, promotional video links and participant file uploads are outside the implemented scope. QR tickets open the receipt and do not track check-in attendance.
 
 ## Verification
 
