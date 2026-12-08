@@ -20,7 +20,7 @@ const eventSchema = new Schema({
   banner: String, logo: String, headline: String, highlights: String,
   color: String, font: String, layout: String,
   sections: [{ _id: false, id: String, title: String, content: String, image: String }],
-  fields: [{ _id: false, id: String, label: String, type: String, required: Boolean, options: [String] }],
+  fields: [{ _id: false, id: String, label: String, type: { type: String }, required: Boolean, options: [String] }],
   tickets: [ticket], limit: Number, opens: Date, closes: Date,
   status: { type: String, enum: ['draft', 'published', 'cancelled'], default: 'draft' },
   closed: { type: Boolean, default: false },

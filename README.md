@@ -121,4 +121,14 @@ npm test
 
 The integration test creates and removes its own randomly named local database. It checks owner boundaries, draft visibility, publication, two requests competing for the last seat, receipt access, dynamic answers and CSV export.
 
+To run the same test against Gather's dedicated Atlas database configured in `.env`, use:
+
+```powershell
+$env:GATHER_TEST_CONFIGURED_DATABASE = '1'
+npm test
+Remove-Item Env:GATHER_TEST_CONFIGURED_DATABASE
+```
+
+This mode uses unique test accounts and removes only the accounts and events created by that run. It uses the local outbox for test confirmations.
+
 See [DEMO.md](DEMO.md) for a four-minute walkthrough you can record for submission and rehearse for the interview.

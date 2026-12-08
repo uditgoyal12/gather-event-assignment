@@ -6,13 +6,23 @@ import { access, unlink } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { createApp } from '../server/app.js';
 import { Event, Organization } from '../server/models.js';
+import { connectDatabase } from '../server/config.js';
 
 const uri = process.env.GATHER_TEST_MONGODB_URI;
-test('organization isolation, builder, publishing, competing registrations and CSV', { skip: !uri }, async () => {
+const useConfiguredDatabase = process.env.GATHER_TEST_CONFIGURED_DATABASE === '1';
+test('organization isolation, builder, publishing, competing registrations and CSV', { skip: !uri && !useConfiguredDatabase }, async () => {
   process.env.SMTP_HOST = '';
-  assert.match(uri, /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?$/, 'Use a dedicated local MongoDB instance for tests.');
-  const dbName = 'gather_test_' + randomUUID().replaceAll('-', '');
-  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
+  const runId = randomUUID().replaceAll('-', '');
+  const testEmail = name => name.toLowerCase() + '-' + runId + '@example.test';
+  if (useConfiguredDatabase) {
+    if (!process.env.GATHER_MONGODB_URI) process.loadEnvFile('.env');
+    process.env.SMTP_HOST = '';
+    assert.ok(process.env.GATHER_MONGODB_URI, 'Set the dedicated Gather URI before using the configured database.');
+    await connectDatabase();
+  } else {
+    assert.match(uri, /^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?$/, 'Use a dedicated local MongoDB instance for tests.');
+    await mongoose.connect(uri, { dbName: 'gather_test_' + runId, serverSelectionTimeoutMS: 5000 });
+  }
   const server = createApp().listen(0, '127.0.0.1');
   let outboxFile;
   try {
@@ -27,7 +37,7 @@ test('organization isolation, builder, publishing, competing registrations and C
     }
     async function signup(name) {
       const response = await call('/auth/signup', 'POST', {
-        name, email: name.toLowerCase() + '@example.test', phone: '+919876543210', password: 'Password123!',
+        name, email: testEmail(name), phone: '+919876543210', password: 'Password123!',
       });
       assert.equal(response.status, 201);
       return response.headers.get('set-cookie').split(';')[0];
@@ -95,8 +105,18 @@ test('organization isolation, builder, publishing, competing registrations and C
   } finally {
     await new Promise(resolve => server.close(resolve));
     if (outboxFile) await unlink(outboxFile);
-    await mongoose.connection.dropDatabase();
-    await mongoose.disconnect();
+    try {
+      if (useConfiguredDatabase) {
+        const accounts = { email: { $in: [testEmail('Owner'), testEmail('Stranger')] } };
+        const owners = await Organization.find(accounts).distinct('_id');
+        await Event.deleteMany({ owner: { $in: owners } });
+        await Organization.deleteMany(accounts);
+      } else {
+        await mongoose.connection.dropDatabase();
+      }
+    } finally {
+      await mongoose.disconnect();
+    }
   }
 });
 
